@@ -1,0 +1,16 @@
+\begin{table}[ht]
+\centering
+\caption{Erro absoluto médio (MAE, em $\%^2$) fora da amostra (menor é melhor; melhor valor em negrito).}
+\label{tab:mae}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Modelo} & \textbf{IBOV} & \textbf{ITUB4} & \textbf{PETR4} & \textbf{VALE3} \\ \hline
+Média móvel 22d & 1,650 & 2,657 & 4,387 & 3,557 \\ \hline
+EWMA (0,94) & \textbf{1,629} & \textbf{2,622} & \textbf{4,338} & \textbf{3,529} \\ \hline
+GARCH(1,1)-t & 1,705 & 2,794 & 4,721 & 3,781 \\ \hline
+GJR-GARCH(1,1)-t & 1,743 & 2,795 & 4,797 & 3,760 \\ \hline
+HAR (OLS) & 1,827 & 2,911 & 5,352 & 4,176 \\ \hline
+Random Forest & 1,760 & 2,727 & 5,053 & 3,869 \\ \hline
+XGBoost & 1,730 & 2,803 & 5,271 & 4,169 \\ \hline
+\end{tabular}
+\end{table}

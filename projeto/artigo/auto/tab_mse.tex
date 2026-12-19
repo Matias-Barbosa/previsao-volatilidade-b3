@@ -1,0 +1,16 @@
+\begin{table}[ht]
+\centering
+\caption{Erro quadrático médio (MSE, em $\%^4$) fora da amostra (menor é melhor; melhor valor em negrito).}
+\label{tab:mse}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Modelo} & \textbf{IBOV} & \textbf{ITUB4} & \textbf{PETR4} & \textbf{VALE3} \\ \hline
+Média móvel 22d & 48,076 & 60,784 & 72,003 & 42,746 \\ \hline
+EWMA (0,94) & 48,050 & 60,836 & \textbf{71,440} & 41,776 \\ \hline
+GARCH(1,1)-t & \textbf{47,861} & 60,445 & 72,702 & 41,858 \\ \hline
+GJR-GARCH(1,1)-t & 49,375 & 61,416 & 74,083 & \textbf{41,681} \\ \hline
+HAR (OLS) & 53,912 & 61,272 & 77,463 & 43,347 \\ \hline
+Random Forest & 50,194 & \textbf{59,916} & 87,071 & 44,467 \\ \hline
+XGBoost & 49,803 & 60,370 & 94,055 & 48,213 \\ \hline
+\end{tabular}
+\end{table}

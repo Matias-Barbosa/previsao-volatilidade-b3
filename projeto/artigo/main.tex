@@ -1,0 +1,185 @@
+\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+
+\usepackage{graphicx,url}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+
+\usepackage[brazil]{babel}
+\usepackage[utf8]{inputenc}
+\sloppy
+
+% Marcador de trechos que dependem dos resultados reais (remover antes de entregar)
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[#1]}}}
+% Números e tabelas gerados automaticamente por pipeline.py
+\input{auto/numeros.tex}
+% Inclui figura se o arquivo existir
+\newcommand{\figura}[2]{%
+  \IfFileExists{figuras/#1.pdf}{\includegraphics[width=#2\textwidth]{figuras/#1.pdf}}%
+  {\fbox{\parbox{0.8\textwidth}{\centering figura ainda não gerada (rode pipeline.py)}}}}
+
+\title{Previsão de volatilidade de ativos da B3: GARCH versus aprendizado de máquina}
+
+\author{Matias \todo{sobrenome}\inst{1}}
+
+\address{Especialização em Ciência de Dados\\
+Universidade Tecnológica Federal do Paraná (UTFPR)
+  \email{\todo{seu\_email}@alunos.utfpr.edu.br}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+  Volatility forecasting is central to risk management and portfolio allocation, and the GARCH family is the usual benchmark. This pilot study compares GARCH(1,1), GJR-GARCH(1,1), EWMA, HAR, Random Forest and XGBoost for one-day-ahead volatility forecasting of three Brazilian stocks and the Ibovespa index, using daily data from B3. Models are evaluated with a walk-forward protocol and robust loss functions (MSE, MAE and QLIKE), with Diebold-Mariano tests against GARCH(1,1). Differences are small: no model has a significantly lower QLIKE than GARCH(1,1) for any asset, Random Forest is statistically indistinguishable from it, and HAR and XGBoost are significantly worse for two of the stocks. The simple EWMA has the lowest MAE for every asset. Models fitted on expanding windows over-forecast variance after a shift to a calmer regime.
+\end{abstract}
+
+\begin{resumo}
+  A previsão de volatilidade é central para a gestão de risco e a alocação de carteiras, e a família GARCH é a referência usual. Este estudo piloto compara GARCH(1,1), GJR-GARCH(1,1), EWMA, HAR, Random Forest e XGBoost na previsão da volatilidade um dia à frente de três ações brasileiras e do Ibovespa, usando dados diários da B3. Os modelos são avaliados com validação walk-forward e funções de perda robustas (MSE, MAE e QLIKE), com testes de Diebold-Mariano contra o GARCH(1,1). As diferenças são pequenas: nenhum modelo tem QLIKE significativamente menor que o GARCH(1,1) em nenhum ativo, o Random Forest é estatisticamente indistinguível dele, e o HAR e o XGBoost são significativamente piores em duas das ações. O EWMA, mais simples, tem o menor MAE em todos os ativos. Os modelos ajustados com janela expansiva superestimam a variância após a mudança para um regime mais calmo.
+\end{resumo}
+
+
+\section{Introdução}
+
+A volatilidade dos retornos é uma das grandezas mais usadas em finanças: ela entra no cálculo de medidas de risco, na precificação de derivativos e na alocação de carteiras. Diferentemente dos preços, a volatilidade não é diretamente observada, mas é persistente e tende a se agrupar no tempo, o que a torna previsível em alguma medida. Modelos da família GARCH \cite{bollerslev1986,glosten1993} capturam essas características e são, há décadas, o padrão de comparação em estudos de previsão. Em um estudo clássico, Hansen e Lunde~\cite{hansen2005} comparam centenas de modelos de volatilidade e concluem que o GARCH(1,1) é difícil de superar em dados de câmbio, embora seja claramente superado, em ações, por modelos que incluem o efeito alavancagem.
+
+Mais recentemente, métodos de aprendizado de máquina passaram a ser aplicados ao problema, com resultados favoráveis principalmente quando se dispõe de volatilidade realizada calculada a partir de dados intradiários \cite{christensen2023,zhang2024}. Já em dados diários, que são os mais acessíveis a quem não tem acesso a dados de alta frequência, a vantagem desses métodos é menos clara, e a evidência para ações brasileiras ainda é escassa.
+
+O objetivo deste estudo piloto é comparar, com um protocolo de avaliação sem vazamento de dados, modelos econométricos (EWMA, GARCH, GJR-GARCH e HAR) e modelos de aprendizado de máquina (Random Forest e XGBoost) na previsão da volatilidade diária de ações da B3. Pretende-se responder se, com dados diários, os modelos de aprendizado de máquina conseguem superar o GARCH(1,1) e se vale o custo adicional de complexidade.
+
+Para isso, foram coletados preços diários de três ações e do índice Ibovespa. Os modelos foram avaliados em uma janela walk-forward expansiva, sendo reestimados periodicamente, e comparados por meio das perdas MSE, MAE e QLIKE e de testes de Diebold-Mariano.
+
+O artigo está organizado da seguinte forma: a Seção \ref{sec:2} apresenta os trabalhos relacionados; a Seção \ref{sec:3} descreve a metodologia; a Seção \ref{sec:4} traz os resultados experimentais; e a Seção \ref{sec:5} apresenta a conclusão e propostas de trabalhos futuros.
+
+\section{Trabalhos Relacionados}
+\label{sec:2}
+
+\textbf{Modelos econométricos.} Os modelos ARCH/GARCH e suas variantes assimétricas, como o GJR-GARCH \cite{glosten1993}, modelam a variância condicional como função dos choques passados e da própria variância passada. O RiskMetrics \cite{riskmetrics1996} popularizou a média móvel exponencial (EWMA) como alternativa simples, e o modelo HAR \cite{corsi2009} explora a persistência longa da volatilidade com médias em horizontes diário, semanal e mensal. Hansen e Lunde~\cite{hansen2005} mostram que, na comparação com 330 especificações, nenhum modelo supera de forma significativa o GARCH(1,1) em câmbio, mas o resultado muda para ações, em que o efeito alavancagem importa.
+
+\textbf{Aprendizado de máquina com dados intradiários.} Christensen, Siggaard e Veliyev~\cite{christensen2023} comparam regressão regularizada, árvores e redes neurais com modelos HAR para as ações do índice Dow Jones e relatam que os métodos de aprendizado de máquina superam o HAR mesmo com os mesmos preditores, com ganhos maiores em horizontes mais longos. Zhang et al.~\cite{zhang2024} usam dados de alta frequência de 93 ações da Nasdaq (2011 a 2021) e treinam modelos \emph{universais}, com dados de várias ações; as redes neurais superam modelos lineares e baseados em árvores, inclusive em ações não vistas no treino. Rodikov e Antulov-Fantulin~\cite{rodikov2022} comparam redes LSTM e GRU com EWMA, HAR, ARIMA e modelos GARCH, e relatam que uma LSTM com janela de entrada bem escolhida supera os modelos econométricos em vários testes fora da amostra.
+
+\textbf{Mercado brasileiro.} Lopes~\cite{lopes2025} comparam GARCH, uma rede MLP e um modelo híbrido GARCH--MLP em cinco índices da B3 (2017 a 2023). O GARCH obtém o menor MAE na maioria dos índices, enquanto o modelo híbrido obtém o menor QLIKE em todos, o que sugere melhor cobertura dos picos de volatilidade.
+
+\textbf{Lacuna e contribuição.} A maior parte dos trabalhos favoráveis ao aprendizado de máquina usa dados intradiários de mercados desenvolvidos, e o único trabalho brasileiro encontrado trata de índices, e não de ações individuais. Este estudo piloto contribui com uma comparação reprodutível, com dados diários de ações e do índice da B3, em que todos os modelos são avaliados com o mesmo protocolo \emph{walk-forward}, as mesmas perdas robustas \cite{patton2011} e testes de significância.
+
+\section{Metodologia}
+\label{sec:3}
+
+\subsection{Base de dados}
+\label{sub:dados}
+
+Foram usados preços diários de abertura, máxima, mínima, fechamento e volume, ajustados por proventos e desdobramentos, obtidos do Yahoo Finance (histórico diário), com abertura, máxima, mínima e fechamento multiplicados pelo fator de ajuste (fechamento ajustado dividido pelo fechamento). As séries são as ações PETR4, VALE3 e ITUB4 e o índice Ibovespa (IBOV), \nAtivos\ séries no total, com início em \iniDados. Os dados são públicos e não têm restrição de uso para fins acadêmicos. Registros com preços não positivos ou com máxima menor que a mínima foram descartados.
+
+\subsection{Pré-processamento e variável-alvo}
+\label{sub:prep}
+
+O retorno logarítmico diário, em pontos percentuais, é $r_t = 100\ln(P_t/P_{t-1})$. Como a variância condicional não é observável, usa-se como proxy o retorno ao quadrado do dia seguinte, $y_{t+1} = r_{t+1}^2$. Essa proxy é um estimador não viesado, embora ruidoso, da variância condicional, e as perdas MSE e QLIKE ordenam os modelos de forma consistente mesmo com proxies ruidosas \cite{patton2011}. A tarefa é, portanto, prever $y_{t+1}$ com a informação disponível ao final do dia $t$.
+
+\subsection{Atributos}
+\label{sub:feat}
+
+Para os modelos de aprendizado de máquina, foram construídos 12 atributos, todos calculados apenas com informação até o dia $t$: $r_t^2$, $r_{t-1}^2$, $r_{t-2}^2$, as médias de $r^2$ em 5 e 22 dias, o máximo de $r^2$ em 5 dias, o termo assimétrico $r_t^2\mathbb{1}[r_t<0]$, o próprio $r_t$, a variância de Parkinson \cite{parkinson1980}, $\mathrm{PK}_t = 10^4\ln(H_t/L_t)^2/(4\ln 2)$, no dia e em médias de 5 e 22 dias, e a razão entre o volume do dia e a média de 22 dias do volume (em escala logarítmica).
+
+\subsection{Divisão dos dados e protocolo de avaliação}
+\label{sub:split}
+
+Usa-se validação \emph{walk-forward} com janela expansiva. O período de teste começa em \iniTeste\ e termina em \fimTeste\ (\nTeste\ previsões por ativo). Os modelos são reestimados a cada \refitDias\ pregões, usando apenas dados anteriores ao ponto de previsão, e entre duas reestimações os parâmetros ficam fixos, enquanto os atributos e o estado da variância condicional são atualizados diariamente. Não há embaralhamento de dados nem uso de informação futura. Os hiperparâmetros foram fixados \emph{a priori}, sem busca no período de teste.
+
+\subsection{Modelos}
+\label{sub:modelos}
+
+\textbf{Baselines.} A média móvel de 22 dias de $r^2$ e o EWMA, $\sigma^2_{t+1} = \lambda\sigma^2_t + (1-\lambda)r_t^2$ com $\lambda = 0{,}94$ \cite{riskmetrics1996}.
+
+\textbf{GARCH(1,1) e GJR-GARCH(1,1).} Com $\varepsilon_t = r_t - \mu$, a variância prevista é
+\begin{equation}
+\sigma^2_{t+1} = \omega + \alpha\,\varepsilon_t^2 + \gamma\,\varepsilon_t^2\,\mathbb{1}[\varepsilon_t<0] + \beta\,\sigma^2_t,
+\end{equation}
+com $\gamma = 0$ no GARCH(1,1) \cite{bollerslev1986} e $\gamma$ livre no GJR-GARCH \cite{glosten1993}. Os parâmetros são estimados por máxima verossimilhança com inovações t de Student, usando a biblioteca \texttt{arch}.
+
+\textbf{HAR.} Regressão linear (MQO) de $y_{t+1}$ em $r_t^2$ e nas médias de $r^2$ de 5 e 22 dias, em analogia ao HAR \cite{corsi2009}, que originalmente usa volatilidade realizada intradiária.
+
+\textbf{Random Forest e XGBoost.} Ambos recebem os 12 atributos e têm como alvo $y_{t+1}$. O Random Forest \cite{breiman2001} usa 200 árvores, folhas com no mínimo 20 observações e 50\% dos atributos por divisão. O XGBoost \cite{chen2016} usa 300 árvores de profundidade 3, taxa de aprendizado 0,03, \emph{subsample} de 0,8, regularização $L_2$ de 5 e peso mínimo por folha de 20. Todas as previsões de variância foram limitadas inferiormente a 10\% da variância média do período anterior ao teste, para evitar variâncias previstas não positivas, que invalidam o QLIKE.
+
+\subsection{Métricas de avaliação}
+\label{sub:metricas}
+
+Seja $f_t$ a variância prevista e $y_t$ a proxy. Usam-se o erro quadrático médio (MSE), o erro absoluto médio (MAE) e a perda QLIKE, $\ln f_t + y_t/f_t$, que penaliza mais a subestimação da variância e é uma das perdas robustas recomendadas por Patton~\cite{patton2011}. Para saber se as diferenças são estatisticamente significativas, aplica-se o teste de Diebold-Mariano \cite{diebold1995}, com estimador de variância de longo prazo de Newey-West (5 defasagens), à perda QLIKE de cada modelo contra o GARCH(1,1).
+
+\section{Resultados Experimentais}
+\label{sec:4}
+
+\subsection{Desempenho preditivo}
+
+As Tabelas \ref{tab:mse}, \ref{tab:mae} e \ref{tab:qlike} mostram as perdas médias fora da amostra, e a Tabela \ref{tab:dm}, o teste de Diebold-Mariano contra o GARCH(1,1).
+
+\input{auto/tab_mse.tex}
+
+\input{auto/tab_mae.tex}
+
+\input{auto/tab_qlike.tex}
+
+\input{auto/tab_dm.tex}
+
+\begin{figure}[ht]
+\centering
+\figura{fig_qlike_rel}{0.85}
+\caption{Variação percentual da perda QLIKE de cada modelo em relação ao GARCH(1,1) (valores negativos indicam melhora).}
+\label{fig:qlike_rel}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\figura{fig_series}{0.9}
+\caption{Previsões de volatilidade anualizada (médias móveis de 22 dias) comparadas com a volatilidade realizada (proxy $r^2$) no Ibovespa.}
+\label{fig:series}
+\end{figure}
+
+\subsection{Importância dos atributos}
+
+\begin{figure}[ht]
+\centering
+\figura{fig_importancia}{0.95}
+\caption{Importância média dos atributos (média entre ativos e reestimações) no Random Forest e no XGBoost.}
+\label{fig:imp}
+\end{figure}
+
+\subsection{Análise dos resultados}
+
+\textbf{Perda QLIKE.} As diferenças entre os modelos são pequenas. Em ITUB4, PETR4 e VALE3, EWMA, GARCH, GJR-GARCH e Random Forest ficam dentro de uma faixa de menos de 0,03 de QLIKE (Tabela~\ref{tab:qlike}). O menor valor é da média móvel no IBOV, do EWMA no ITUB4 (praticamente empatado com o GARCH), do GARCH no PETR4 e do GJR-GARCH no VALE3. Nenhum modelo de aprendizado de máquina foi o melhor em QLIKE em nenhum ativo.
+
+\textbf{Significância.} Pelo teste de Diebold-Mariano (Tabela~\ref{tab:dm}), nenhum modelo teve QLIKE significativamente menor que o GARCH(1,1) ao nível de 5\% em nenhum dos quatro ativos. O Random Forest não diferiu significativamente do GARCH em nenhum ativo (p-valores entre 0,148 e 0,727). Já o HAR foi significativamente pior no PETR4 e no VALE3, o XGBoost no PETR4 (p = 0,029) e no VALE3, e o GJR-GARCH no PETR4 (p = 0,008). Esses p-valores não têm correção para múltiplos testes (24 comparações); com a correção de Bonferroni (nível de 0,05/24, cerca de 0,002), seguem significativos o HAR no PETR4 e no VALE3 e o XGBoost no VALE3.
+
+\textbf{MSE e MAE.} No MSE (Tabela~\ref{tab:mse}), o melhor modelo muda de ativo para ativo (GARCH no IBOV, Random Forest no ITUB4, EWMA no PETR4 e GJR-GARCH no VALE3), com diferenças pequenas, exceto no PETR4, em que o Random Forest (87,071) e o XGBoost (94,055) ficam cerca de 20\% e 29\% acima do GARCH (72,702). Como o MSE é dominado por poucos dias extremos, isso indica erros grandes dos modelos de árvores justamente nos dias de maior movimento. No MAE (Tabela~\ref{tab:mae}), o EWMA foi o melhor em todos os ativos e o GARCH ficou atrás também da média móvel de 22 dias.
+
+\textbf{Mudança de regime e viés.} A diferença entre MAE e QLIKE sugere um viés de nível. Em todos os ativos, a variância média prevista pelo GARCH ficou acima da média realizada no teste, de 12\% (IBOV) a 18\% (PETR4), e o HAR teve viés ainda maior (+42\% no PETR4), enquanto a média móvel e o EWMA ficaram praticamente sem viés. A média de $r^2$ no período de treino inicial (2010 a 2021) foi cerca do dobro da do teste (PETR4: 8,78 contra 3,95; VALE3: 6,94 contra 3,25; ITUB4: 4,11 contra 2,40; IBOV: 2,48 contra 1,41), mesmo sem contar 2020 (PETR4: 7,75). Uma explicação plausível, que este estudo não testou diretamente, é que modelos cujo nível de longo prazo é estimado com a janela expansiva (a variância incondicional do GARCH, o intercepto do HAR e as folhas das árvores) carregam o regime de maior volatilidade do passado, enquanto a média móvel e o EWMA se adaptam rápido. Isso ajuda a entender por que os modelos simples ficaram competitivos.
+
+\textbf{Efeito alavancagem.} O GJR-GARCH teve QLIKE menor que o GARCH(1,1) apenas no VALE3 (2,112 contra 2,116, p = 0,224) e foi pior nos outros três ativos, de forma significativa apenas no PETR4. Neste período, portanto, não há evidência de ganho com a assimetria, o que difere do que Hansen e Lunde~\cite{hansen2005} reportam para ações.
+
+\textbf{Atributos mais usados.} Nos dois modelos de árvores (Figura~\ref{fig:imp}), a variância de Parkinson no dia e em 5 dias aparece entre os atributos mais importantes (no Random Forest, os dois primeiros), seguida pela média de $r^2$ em 5 dias. Isso é coerente com o fato de o estimador baseado em máxima e mínima ser menos ruidoso que o retorno ao quadrado \cite{parkinson1980}. No XGBoost a importância é mais distribuída entre os atributos. A importância por impureza é uma medida descritiva, média entre ativos e reestimações, e não indica causalidade.
+
+\textbf{Séries previstas.} A Figura~\ref{fig:series} (IBOV) mostra que os modelos acompanham o nível e os ciclos da volatilidade realizada, mas de forma mais suave: ficam acima da realizada nos períodos calmos de 2024 e 2025, de acordo com o viés de nível discutido acima, e ficam abaixo do pico de volatilidade do final de 2026.
+
+\section{Conclusão}
+\label{sec:5}
+
+Este estudo piloto comparou modelos econométricos e de aprendizado de máquina na previsão da volatilidade diária de três ações e do Ibovespa. Com dados diários e a proxy $r^2$, os modelos de aprendizado de máquina não superaram o GARCH(1,1) em nenhum ativo: o Random Forest ficou estatisticamente indistinguível dele, e o XGBoost e o HAR foram significativamente piores em duas das ações. O EWMA, o modelo mais simples, foi competitivo em todas as perdas e o melhor em MAE. Nesse cenário, a complexidade adicional dos modelos de aprendizado de máquina não se justificou. Uma segunda lição é metodológica: a mudança para um regime de menor variância depois de 2021 pesou mais do que a escolha do modelo, e fez os modelos com janela expansiva superestimarem a variância.
+
+\textbf{Limitações.} O estudo usa apenas dados diários e a proxy $r^2$, que é ruidosa; poucos ativos; hiperparâmetros fixos, sem otimização; e um único horizonte de previsão (um dia); e um único período de teste, em que houve queda do nível médio de variância em relação ao treino. Modelos de árvores não extrapolam além da faixa de valores vista no treino, o que pode prejudicá-los em episódios de volatilidade inédita.
+
+\textbf{Trabalhos futuros.} Usar volatilidade realizada com dados intradiários da B3; treinar modelos universais com mais ativos \cite{zhang2024}; testar redes recorrentes (LSTM) \cite{rodikov2022} e modelos híbridos GARCH--ML \cite{lopes2025}; testar janelas móveis de treino, que se adaptam melhor a mudanças de regime; avaliar horizontes de previsão maiores; e incluir variáveis exógenas, como volatilidade implícita, câmbio e juros.
+
+\section{Links}
+
+\begin{itemize}
+    \item Link para o vídeo da apresentação: \todo{inserir link}
+
+    \item Link para os dados do projeto piloto (códigos, bases de dados): \todo{inserir link do repositório (GitHub)}
+
+\end{itemize}
+
+\bibliographystyle{sbc}
+\bibliography{sbc-template}
+
+\end{document}

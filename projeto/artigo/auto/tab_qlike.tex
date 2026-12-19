@@ -1,0 +1,16 @@
+\begin{table}[ht]
+\centering
+\caption{Perda QLIKE fora da amostra (menor é melhor; melhor valor em negrito).}
+\label{tab:qlike}
+\begin{tabular}{|l|c|c|c|c|}
+\hline
+\textbf{Modelo} & \textbf{IBOV} & \textbf{ITUB4} & \textbf{PETR4} & \textbf{VALE3} \\ \hline
+Média móvel 22d & \textbf{1,257} & 1,850 & 2,365 & 2,153 \\ \hline
+EWMA (0,94) & 1,264 & \textbf{1,830} & 2,331 & 2,119 \\ \hline
+GARCH(1,1)-t & 1,272 & 1,831 & \textbf{2,320} & 2,116 \\ \hline
+GJR-GARCH(1,1)-t & 1,333 & 1,843 & 2,331 & \textbf{2,112} \\ \hline
+HAR (OLS) & 1,384 & 1,842 & 2,393 & 2,163 \\ \hline
+Random Forest & 1,298 & 1,839 & 2,329 & 2,141 \\ \hline
+XGBoost & 1,311 & 1,857 & 2,362 & 2,186 \\ \hline
+\end{tabular}
+\end{table}
